@@ -99,10 +99,10 @@ class SimpleGaitNetwork:
             train_losses.append(loss)
 
             loss_grad = (2.0 * error) / n_samples
-            self.reversed_layers = self.layers.reverse()
+            self.reversed_layers = self.layers[::-1]
 
-            for layer_index in range (len(self.layers)):
-                if self.layers[layer_index] == 0:
+            for layer_index in range (len(self.reversed_layers)):
+                if layer_index == 0:
                     self.grad = self.layers[layer_index].backward(loss_grad,learning_rate)
                 else:
                     self.grad = self.layers[layer_index].backward(self.grad,learning_rate)
