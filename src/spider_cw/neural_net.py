@@ -71,6 +71,8 @@ class DenseLayer:
 class SimpleGaitNetwork:
     """
         creates a neural network of {layer_count} depth
+
+        facillitating training, forward passing, and backproppagation
     """
     def __init__(self, layers, activation_func, output_func=softmax):
         self.layers = []
@@ -83,11 +85,16 @@ class SimpleGaitNetwork:
             self.layers.append(DenseLayer(prevSize, currSize, activation_func))
 
     def forward(self, inputs):
+        '''traverses inputs through all available layers'''
         for layer in self.layers:
             inputs = layer.forward(inputs)
         return inputs
 
     def train(self, x_train, y_train, epochs=3000, learning_rate=0.05):
+        '''compares y_pred and y-train generating a loss value using MSE
+        calculates the error gradient and adjusts the weights of each layer by calling
+        the neuron function .backward() according to the confidence
+        '''
         n_samples = len(x_train)
         train_losses = []
 
@@ -106,11 +113,6 @@ class SimpleGaitNetwork:
                     self.grad = self.reversed_layers[layer_index].backward(loss_grad,learning_rate)
                 else:
                     self.grad = self.reversed_layers[layer_index].backward(self.grad,learning_rate)
-            '''
-            grad2 = self.layer3.backward(loss_grad, learning_rate)
-            grad1 = self.layer2.backward(grad2, learning_rate)
-            self.layer1.backward(grad1, learning_rate)
-            '''
 
             if epoch % 500 == 0 or epoch == 1:
                 print(f"Epoch {epoch:4d}/{epochs} | Loss: {loss:.6f}")

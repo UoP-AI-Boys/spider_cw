@@ -24,7 +24,7 @@ JOINT_MAX = np.tile([0.35, -0.50, -0.70], N_LEGS)  # shape (24,)
 
 # Fitness Params
 COXA_FORWARD_SIGN = np.array([-1, -1, -1, -1, 1, 1, 1, 1])
-TARGET_STRIDE = 0.6
+TARGET_STRIDE = 1.6
 SMOOTH_SCALE = 0.1  # bigger = allows more jerky movement
 GROUND_TOLERANCE = 0.5
 WEIGHTS = {"stepping": 1.0, "coordination": 2.0, "lift": 1.0, "smoothness": 1.0}
