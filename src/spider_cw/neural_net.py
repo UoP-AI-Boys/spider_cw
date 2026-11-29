@@ -103,9 +103,9 @@ class SimpleGaitNetwork:
 
             for layer_index in range (len(self.reversed_layers)):
                 if layer_index == 0:
-                    self.grad = self.layers[layer_index].backward(loss_grad,learning_rate)
+                    self.grad = self.reversed_layers[layer_index].backward(loss_grad,learning_rate)
                 else:
-                    self.grad = self.layers[layer_index].backward(self.grad,learning_rate)
+                    self.grad = self.reversed_layers[layer_index].backward(self.grad,learning_rate)
             '''
             grad2 = self.layer3.backward(loss_grad, learning_rate)
             grad1 = self.layer2.backward(grad2, learning_rate)
