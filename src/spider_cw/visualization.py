@@ -2,6 +2,7 @@ import os
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LogNorm
 
 import spider_cw.new as GA
 from spider_cw.kinematics import foot_positions
@@ -158,3 +159,101 @@ def plot_joint_trajectories(ga_gait, nn_gait, file_name="nn_joint_trajectories.p
     axes[-1].set_xlabel("Frame (0 - 299)")
     plt.tight_layout()
     plt.savefig(save_path, dpi=300)
+
+
+def plot_loss(train_loss, test_loss, file_name="loss.png"):
+    save_path = os.path.join("visualisations", file_name)
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.plot(train_loss, label="Train")
+    ax.plot(test_loss, label="Test")
+    ax.set_title("Loss over Epochs")
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Loss")
+    ax.set_yscale("log")
+    ax.grid(True, alpha=0.3)
+    fig.savefig(save_path, dpi=300)
+
+def plot_learning_rate_benchmark(losses, file_name="learning_losses.png"):
+    save_path = os.path.join("visualisations", file_name)
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+    for i, r in enumerate(losses):
+        c = f"C{i}"
+        ax.plot(r["train_loss"], color=c, label=f"LR={r['lr']}")
+        ax.plot(r["test_loss"], color=c, linestyle="--")
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Loss")
+    ax.set_yscale("log")
+    ax.legend()
+    fig.savefig(save_path, dpi=120)
+    plt.close(fig)
+
+def plot_batch_size_benchmark(losses, file_name="batch_size.png"):
+    save_path = os.path.join("visualisations", file_name)
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+    for i, r in enumerate(losses):
+        c = f"C{i}"
+        ax.plot(r["train_loss"], color=c, label=f"Batch size={r['batch_size']}")
+        ax.plot(r["test_loss"], color=c, linestyle="--")
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Loss")
+    ax.set_yscale("log")
+    ax.legend()
+    fig.savefig(save_path, dpi=120)
+    plt.close(fig)
+
+def plot_architecture_benchmark(results, sizes, file_name="architecture_benchmark.png"):
+    save_path = os.path.join("visualisations", file_name)
+
+    final = {tuple(r["hidden_layer"]): np.mean(r["test_loss"][-50:]) for r in results}
+    times = {tuple(r["hidden_layer"]): r["training_time"] for r in results}
+
+    one = [final[(s,)] for s in sizes]
+    two = np.array([[final[(a, b)] for b in sizes] for a in sizes])
+    vmin, vmax = min(min(one), two.min()), max(max(one), two.max())
+
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(17, 5))
+    fig.suptitle("Architecture benchmark (3000 epochs, lr = 0.05, batch = 32)", fontsize=13)
+
+    # 1 hidden layer
+    ax1.plot([str(s) for s in sizes], one, "o-")
+    ax1.set_yscale("log")
+    ax1.set_ylim(vmin * 0.7, vmax * 1.5)  # same range as the heatmap so they compare directly
+    ax1.set_title("1 hidden layer")
+    ax1.set_xlabel("Hidden neurons")
+    ax1.set_ylabel("Final test MSE (log)")
+    ax1.grid(True, alpha=0.3)
+
+    # 2 hidden layers
+    im = ax2.imshow(two, cmap="viridis_r", norm=LogNorm(vmin=vmin, vmax=vmax))
+    ax2.set_xticks(range(len(sizes)), sizes)
+    ax2.set_yticks(range(len(sizes)), sizes)
+    ax2.set_xlabel("2nd hidden layer neurons")
+    ax2.set_ylabel("1st hidden layer neurons")
+    ax2.set_title("2 hidden layers")
+    for i in range(len(sizes)):
+        for j in range(len(sizes)):
+            ax2.text(j, i, f"{two[i, j]:.1e}", ha="center", va="center", fontsize=8,
+                        color="white" if two[i, j] > np.sqrt(vmin * vmax) else "black")
+    fig.colorbar(im, ax=ax2, label="Final test MSE (lower = better)")
+
+    # Accuracy vs cost
+    for depth, colour in [(1, "tab:blue"), (2, "tab:orange")]:
+        keys = [k for k in final if len(k) == depth]
+        ax3.scatter([times[k] for k in keys], [final[k] for k in keys], color=colour,
+                    label=f"{depth} hidden layer{'s' if depth > 1 else ''}")
+        for k in keys:
+            ax3.annotate("-".join(map(str, k)), (times[k], final[k]), fontsize=7,
+                            xytext=(3, 3), textcoords="offset points")
+    ax3.set_yscale("log")
+    ax3.set_xlabel("Training time (s)")
+    ax3.set_ylabel("Final test MSE (log)")
+    ax3.set_title("Accuracy vs cost")
+    ax3.grid(True, alpha=0.3)
+    ax3.legend()
+
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)

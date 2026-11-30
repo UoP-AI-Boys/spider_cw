@@ -1,17 +1,11 @@
+import json
 import os
+import time
+from itertools import product
 
-# import matplotlib.pyplot as plt
 import numpy as np
 
-from spider_cw.new import (
-    JOINT_MAX,
-    JOINT_MIN,
-    N_FRAMES,
-    N_JOINTS,
-    decode,
-    fitness_breakdown,
-    train_ga,
-)
+import spider_cw.new as GA
 from spider_cw.plot import animate_gait
 
 # ------ Activation Functions ----------
@@ -120,22 +114,45 @@ class SimpleGaitNetwork:
         return train_losses
 
 
-def get_cyclic_inputs(n_frames=N_FRAMES): # Generate a position on a circle for each frame (each position the spider gait is in the walking cycle)
+def get_cyclic_inputs(n_frames=GA.N_FRAMES): # Generate a position on a circle for each frame (each position the spider gait is in the walking cycle)
     angles = 2.0 * np.pi * np.arange(n_frames) / n_frames
     return np.column_stack((np.sin(angles), np.cos(angles))) # tuple output of sin, cos values correlating to a frames position on the circle
 
 
 def scale_to_unit(gait):
-    center = 0.5 * (JOINT_MAX + JOINT_MIN)
-    half_range = 0.5 * (JOINT_MAX - JOINT_MIN)
+    center = 0.5 * (GA.JOINT_MAX + GA.JOINT_MIN)
+    half_range = 0.5 * (GA.JOINT_MAX - GA.JOINT_MIN)
     return (gait - center) / half_range
 
 
 def scale_to_joints(scaled_gait):
-    center = 0.5 * (JOINT_MAX + JOINT_MIN)
-    half_range = 0.5 * (JOINT_MAX - JOINT_MIN)
+    center = 0.5 * (GA.JOINT_MAX + GA.JOINT_MIN)
+    half_range = 0.5 * (GA.JOINT_MAX - GA.JOINT_MIN)
     gait = scaled_gait * half_range + center
-    return np.clip(gait, JOINT_MIN, JOINT_MAX)
+    return np.clip(gait, GA.JOINT_MIN, GA.JOINT_MAX)
+
+def load_training_data(run_ga: bool = False):
+    chromo_path = os.path.join("outputs", "chromosome.json")
+
+    if not os.path.exists(chromo_path):
+        run_ga = True
+
+    if run_ga:
+        best_chromosome, _ = GA.train_ga()
+        target_gait = GA.decode(best_chromosome)
+    else:
+        with open(chromo_path, "r") as f:
+            target_gait = np.array(json.load(f))
+    return target_gait
+
+
+def prepare_data(run_ga: bool = False):
+    target_gait = load_training_data()
+    ga_scores = GA.fitness_breakdown(target_gait)
+    x = get_cyclic_inputs(GA.N_FRAMES)
+    y = scale_to_unit(target_gait)
+    return target_gait, ga_scores, x, (x[0::2], y[0::2]), (x[1::2], y[1::2])
+
 
 def main():
     from spider_cw.visualization import (
@@ -148,24 +165,16 @@ def main():
     np.random.seed(42)
     os.makedirs("gaits", exist_ok=True)
 
-    best_chromosome, _ = train_ga()
-    target_gait = decode(best_chromosome)
-    ga_scores = fitness_breakdown(best_chromosome)
-
-    X = get_cyclic_inputs(N_FRAMES)
-    Y = scale_to_unit(target_gait)
-
-    X_train, Y_train = X[0::2], Y[0::2]
-    X_val, Y_val = X[1::2], Y[1::2]
+    target_gait, ga_scores, X, (X_train, Y_train), (X_test, Y_test) = prepare_data()
 
     nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh)
     nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05)
 
-    val_loss = np.mean((nn.forward(X_val) - Y_val) ** 2)
+    val_loss = np.mean((nn.forward(X_test) - Y_test) ** 2)
     print(f"\nValidation Loss: {val_loss:.6f}")
 
     nn_gait = scale_to_joints(nn.forward(X))
-    nn_scores = fitness_breakdown(nn_gait)
+    nn_scores = GA.fitness_breakdown(nn_gait)
 
     print("\n--- Fitness Comparison ---")
     for key in ["stepping", "coordination", "lift", "smoothness", "total"]:
@@ -181,5 +190,109 @@ def main():
     plot_foot_paths(nn_gait)
 
 
+def benchmark_learning_rate():
+    from spider_cw.visualization import plot_learning_rate_benchmark
+
+    _, _, _, (x_train, y_train), (x_test, y_test) = prepare_data()
+
+    loss_list = []
+    for lr in [0.005, 0.01, 0.05, 0.1, 0.5]:
+        np.random.seed(42)
+
+        print(f"Training with learning rate: {lr}")
+        nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh)
+        losses = nn.train(
+            x_train,
+            y_train,
+            epochs=3000,
+            learning_rate=lr,
+        )
+        test_loss = float(np.mean((nn.forward(x_test) - y_test) ** 2))
+        loss_list.append({"lr": lr, "train_loss": losses, "test_loss": [test_loss]})
+
+    rows = [
+        (
+            f"LR: {result['lr']!s}",
+            f"{result['train_loss'][-1]:.6f}",
+            f"{result['test_loss'][-1]:.6f}",
+        )
+        for result in loss_list
+    ]
+    headers = ("Learning rate", "Final train loss", "Test loss")
+    column_widths = [
+        max(len(headers[index]), *(len(row[index]) for row in rows))
+        for index in range(len(headers))
+    ]
+    print("\nLearning rate benchmark results:")
+    print(" | ".join(header.ljust(width) for header, width in zip(headers, column_widths)))
+    print("-+-".join("-" * width for width in column_widths))
+    for row in rows:
+        print(" | ".join(value.ljust(width) for value, width in zip(row, column_widths)))
+
+    plot_learning_rate_benchmark(loss_list)
+
+
+def benchmark_architecture():
+    from spider_cw.visualization import plot_architecture_benchmark
+
+    _, _, _, (x_train, y_train), (x_test, y_test) = prepare_data()
+
+    SIZES = [8, 16, 48, 96]
+    DEPTHS = [1, 2]
+
+    hidden_layers = [
+        list(hidden) for depth in DEPTHS for hidden in product(SIZES, repeat=depth)
+    ]
+
+    loss_list = []
+    for layer in hidden_layers:
+        np.random.seed(42)
+
+        print(f"Training with layers: {[2, *layer, 24]}")
+        nn = SimpleGaitNetwork(layers=[2, *layer, 24], activation_func=tanh)
+        training_start = time.perf_counter()
+        losses = nn.train(
+            x_train,
+            y_train,
+            epochs=3000,
+            learning_rate=0.05,
+        )
+        training_end = time.perf_counter()
+        test_loss = float(np.mean((nn.forward(x_test) - y_test) ** 2))
+        loss_list.append(
+            {
+                "hidden_layer": layer,
+                "train_loss": losses,
+                "test_loss": [test_loss],
+                "training_time": training_end - training_start,
+            }
+        )
+
+    rows = [
+        (
+            f"[2, {' → '.join(map(str, result['hidden_layer']))} → 24]",
+            f"{result['train_loss'][-1]:.6f}",
+            f"{result['test_loss'][-1]:.6f}",
+            f"{result['training_time']:.2f}",
+        )
+        for result in loss_list
+    ]
+    headers = ("Architecture", "Final train loss", "Test loss", "Time (s)")
+    column_widths = [
+        max(len(headers[index]), *(len(row[index]) for row in rows))
+        for index in range(len(headers))
+    ]
+    print("\nArchitecture benchmark results:")
+    print(" | ".join(header.ljust(width) for header, width in zip(headers, column_widths)))
+    print("-+-".join("-" * width for width in column_widths))
+    for row in rows:
+        print(" | ".join(value.ljust(width) for value, width in zip(row, column_widths)))
+
+    plot_architecture_benchmark(loss_list, SIZES)
+
+
+
 if __name__ == "__main__":
     main()
+    # benchmark_learning_rate()
+    # benchmark_architecture()
