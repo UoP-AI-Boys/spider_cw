@@ -9,20 +9,35 @@ import spider_cw.new as GA
 from spider_cw.plot import animate_gait
 
 # ------ Activation Functions ----------
+def identity(x):
+    return x
 
 # Relu + Variants
 def relu(x):
-    return max(0, x)
+    return np.maximum(0, x)
+
+def relu_deriv(x):
+    return np.where(x > 0, 1.0, 0.0)
 
 def leaky_relu(x):
-    return max(0.01 * x, x)
+    return np.maximum(0.01 * x, x)
+
+def leaky_relu_deriv(x):
+    return np.where(x > 0, 1.0, 0.01)
 
 # Probablity Functions
 def sigmoid(x):
     return 1 / (1 + np.exp(-x))
 
+def sigmoid_deriv(x):
+    s = sigmoid(x)
+    return s * (1.0 - s)
+
 def tanh(x):
     return np.tanh(x)
+
+def tanh_deriv(x):
+    return 1.0 - np.tanh(x) ** 2
 
 def softmax(x):
     e_x = np.exp(x - np.max(x))
@@ -34,23 +49,26 @@ class DenseLayer:
     creates a single layer collection of neurons taking:
         inputs
         neurons
-        and an activation function
+        an activation function
+        and the derivative of that activation function (used in backpropagation)
     facillitating forward and backward traversal through the nueral net
     """
-    def __init__(self, n_inputs, n_neurons, activation):
+    def __init__(self, n_inputs, n_neurons, activation, activation_deriv):
         self.weights = np.random.uniform(-0.5, 0.5, size=(n_inputs, n_neurons))
         self.biases = np.zeros((1, n_neurons))
         self.activation = activation
+        self.activation_deriv = activation_deriv
 
     """passes inputs through the layer"""
     def forward(self, inputs):
         self.inputs = inputs
-        self.output = self.activation(inputs @ self.weights + self.biases)
+        self.z = inputs @ self.weights + self.biases  # pre-activation, needed for the derivative
+        self.output = self.activation(self.z)
         return self.output
 
     """backpropagates through the neural network updating the weights and biases accordingly"""
     def backward(self, d_output, learning_rate):
-        dz = d_output * (1.0 - self.output**2)
+        dz = d_output * self.activation_deriv(self.z)
 
         d_weights = self.inputs.T @ dz
         d_biases = np.sum(dz, axis=0, keepdims=True)
@@ -68,15 +86,19 @@ class SimpleGaitNetwork:
 
         facillitating training, forward passing, and backproppagation
     """
-    def __init__(self, layers, activation_func, output_func=softmax):
+    def __init__(self, layers, activation_func, activation_deriv, output_func=identity):
         self.layers = []
+        last = len(layers) - 1
 
         # layer_count = 4; range(layer_count) -> 0, 1, 2, 3
         for i in range(len(layers) - 1):
             prevSize = layers[i]
             currSize = layers[i + 1]
 
-            self.layers.append(DenseLayer(prevSize, currSize, activation_func))
+            if i == last:
+                self.layers.append(DenseLayer(prevSize, currSize, output_func, activation_deriv))
+            else:
+                self.layers.append(DenseLayer(prevSize, currSize, activation_func, activation_deriv))
 
     def forward(self, inputs):
         '''traverses inputs through all available layers'''
@@ -147,7 +169,7 @@ def load_training_data(run_ga: bool = False):
 
 
 def prepare_data(run_ga: bool = False):
-    target_gait = load_training_data()
+    target_gait = load_training_data(run_ga)
     ga_scores = GA.fitness_breakdown(target_gait)
     x = get_cyclic_inputs(GA.N_FRAMES)
     y = scale_to_unit(target_gait)
@@ -167,7 +189,7 @@ def main():
 
     target_gait, ga_scores, X, (X_train, Y_train), (X_test, Y_test) = prepare_data()
 
-    nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh)
+    nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
     nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05)
 
     val_loss = np.mean((nn.forward(X_test) - Y_test) ** 2)
@@ -200,7 +222,7 @@ def benchmark_learning_rate():
         np.random.seed(42)
 
         print(f"Training with learning rate: {lr}")
-        nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh)
+        nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
         losses = nn.train(
             x_train,
             y_train,
@@ -249,7 +271,7 @@ def benchmark_architecture():
         np.random.seed(42)
 
         print(f"Training with layers: {[2, *layer, 24]}")
-        nn = SimpleGaitNetwork(layers=[2, *layer, 24], activation_func=tanh)
+        nn = SimpleGaitNetwork(layers=[2, *layer, 24], activation_func=tanh, activation_deriv=tanh_deriv)
         training_start = time.perf_counter()
         losses = nn.train(
             x_train,
@@ -291,8 +313,49 @@ def benchmark_architecture():
     plot_architecture_benchmark(loss_list, SIZES)
 
 
+def benchmark_activations():
+    _, _, _, (x_train, y_train), (x_test, y_test) = prepare_data()
+
+    activations = [(relu, relu_deriv), (leaky_relu, leaky_relu_deriv), (sigmoid, sigmoid_deriv), (tanh, tanh_deriv)]
+
+    loss_list = []
+    for activation_pair in activations:
+        np.random.seed(42)
+
+        activation, activation_deriv = activation_pair
+        print(f"Activation: {activation.__name__}")
+
+        nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=activation, activation_deriv=activation_deriv)
+        train_losses = nn.train(x_train, y_train, epochs=3000, learning_rate=0.05)
+        test_loss = float(np.mean((nn.forward(x_test) - y_test) ** 2))
+        loss_list.append({
+            "activation": activation.__name__,
+            "train_loss": train_losses,
+            "test_loss": [test_loss],
+        })
+
+    rows = [
+        (
+            f"{result['activation']}",
+            f"{result['train_loss'][-1]:.6f}",
+            f"{result['test_loss'][-1]:.6f}",
+        )
+        for result in loss_list
+    ]
+    headers = ("Activation", "Final train loss", "Test loss")
+    column_widths = [
+        max(len(headers[index]), *(len(row[index]) for row in rows))
+        for index in range(len(headers))
+    ]
+    print("\nActivation benchmark results:")
+    print(" | ".join(header.ljust(width) for header, width in zip(headers, column_widths)))
+    print("-+-".join("-" * width for width in column_widths))
+    for row in rows:
+        print(" | ".join(value.ljust(width) for value, width in zip(row, column_widths)))
+
 
 if __name__ == "__main__":
     main()
     # benchmark_learning_rate()
     # benchmark_architecture()
+    # benchmark_activations()
