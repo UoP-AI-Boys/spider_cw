@@ -257,3 +257,141 @@ def plot_architecture_benchmark(results, sizes, file_name="architecture_benchmar
     fig.tight_layout()
     fig.savefig(save_path, dpi=300)
     plt.close(fig)
+
+def plot_all_benchmarks(lr_results, architecture_results, activation_results, file_name="benchmarks.png"):
+    save_path = os.path.join("visualisations", file_name)
+
+    fig, axes = plt.subplots(1, 3, figsize=(20, 6))
+
+    # 1. Learning rate comparison
+    ax = axes[0]
+
+    learning_rates = [r["lr"] for r in lr_results]
+    train_losses = [r["train_loss"][-1] for r in lr_results]
+    test_losses = [r["test_loss"][-1] for r in lr_results]
+
+    x = np.arange(len(learning_rates))
+    width = 0.35
+
+    ax.bar(x - width / 2, train_losses, width, label="Training loss")
+    ax.bar(x + width / 2, test_losses, width, label="Test loss")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(learning_rates)
+    ax.set_xlabel("Learning rate")
+    ax.set_ylabel("Final loss")
+    ax.set_title("Learning Rate Comparison")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+
+    # 2. Architecture comparison
+    ax = axes[1]
+
+    architectures = [
+        " → ".join(map(str, r["hidden_layer"]))
+        for r in architecture_results
+    ]
+    train_losses = [r["train_loss"][-1] for r in architecture_results]
+    test_losses = [r["test_loss"][-1] for r in architecture_results]
+
+    x = np.arange(len(architectures))
+
+    ax.plot(x, train_losses, marker="o", label="Training loss")
+    ax.plot(x, test_losses, marker="s", label="Test loss")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(architectures, rotation=60, ha="right")
+    ax.set_xlabel("Hidden layer architecture")
+    ax.set_ylabel("Final loss")
+    ax.set_title("Architecture Comparison")
+    ax.legend()
+    ax.grid(alpha=0.3)
+
+    # 3. Activation function comparison
+    ax = axes[2]
+
+    activations = [r["activation"] for r in activation_results]
+    train_losses = [r["train_loss"][-1] for r in activation_results]
+    test_losses = [r["test_loss"][-1] for r in activation_results]
+
+    x = np.arange(len(activations))
+
+    ax.bar(x - width / 2, train_losses, width, label="Training loss")
+    ax.bar(x + width / 2, test_losses, width, label="Test loss")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(activations)
+    ax.set_xlabel("Activation function")
+    ax.set_ylabel("Final loss")
+    ax.set_title("Activation Function Comparison")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+
+    fig.suptitle(
+        "SimpleGaitNetwork – Benchmark Comparison",
+        fontsize=16,
+        fontweight="bold"
+    )
+
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)
+
+
+def plot_activation_benchmark(results, target_gait, file_name="activation_benchmark.png"):
+    save_path = os.path.join("visualisations", file_name)
+
+    names = [r["activation"] for r in results]
+    colours = {name: f"C{i}" for i, name in enumerate(names)}
+    # Average the last 50 epochs so a single noisy epoch doesn't decide the ranking
+    final_test = [np.mean(r["test_loss"][-50:]) for r in results]
+
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(18, 5.5))
+    fig.suptitle("Activation function benchmark ([2, 48, 48, 24], 3000 epochs, lr = 0.05)", fontsize=13)
+
+    # 1. Loss curves
+    for r in results:
+        c = colours[r["activation"]]
+        ax1.plot(r["train_loss"], color=c, label=r["activation"])
+        ax1.plot(r["test_loss"], color=c, linestyle="--")
+    ax1.set_yscale("log")
+    ax1.set_xlabel("Epoch")
+    ax1.set_ylabel("MSE (log)")
+    ax1.set_title("Loss over epochs (solid = train, dashed = test)")
+    ax1.grid(True, alpha=0.3)
+    ax1.legend()
+
+    # 2. Final test loss, best at the top
+    order = np.argsort(final_test)[::-1]
+    y = np.arange(len(names))
+    ax2.barh(y, [final_test[i] for i in order], color=[colours[names[i]] for i in order])
+    ax2.set_yticks(y, [names[i] for i in order])
+    ax2.set_xscale("log")
+    ax2.set_xlabel("Final test MSE (log, lower = better)")
+    ax2.set_title("Final test loss")
+    ax2.grid(True, axis="x", alpha=0.3)
+    for row, i in enumerate(order):
+        label = f" {final_test[i]:.1e}"
+        if "training_time" in results[i]:
+            label += f"  ({results[i]['training_time']:.1f}s)"
+        ax2.text(final_test[i], row, label, va="center", fontsize=9)
+    ax2.set_xlim(right=max(final_test) * 20)  # room for the labels
+
+    # 3. Error across the gait cycle
+    frames = np.arange(len(target_gait))
+    for r in results:
+        if "prediction" not in r:
+            continue
+        frame_error = np.abs(r["prediction"] - target_gait).mean(axis=1)
+        ax3.plot(frames, frame_error, color=colours[r["activation"]],
+                 label=f"{r['activation']} (mean {frame_error.mean():.1e} rad)")
+    ax3.set_yscale("log")
+    ax3.set_xlabel(f"Frame (0 - {len(target_gait) - 1})")
+    ax3.set_ylabel("Mean abs joint error vs GA (rad, log)")
+    ax3.set_title("Generated gait error over the cycle")
+    ax3.grid(True, alpha=0.3)
+    ax3.legend(fontsize=8)
+
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)

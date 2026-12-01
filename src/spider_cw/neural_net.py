@@ -1,18 +1,21 @@
 import json
 import os
 import time
-import datetime
 from itertools import product
-import matplotlib as plt
 
 import numpy as np
 
 import spider_cw.new as GA
 from spider_cw.plot import animate_gait
 
+
 # Activation functions used by the dense network layers
 def identity(x):
     return x
+
+def identity_deriv(x):
+    # The output layer is linear, so its derivative is 1 everywhere
+    return np.ones_like(x)
 
 def relu(x):
     return np.maximum(0, x)
@@ -43,6 +46,7 @@ def tanh_deriv(x):
 
 ACTIVATIONS = {
     "identity": identity,
+    "identity_deriv": identity_deriv,
     "relu": relu,
     "relu_deriv": relu_deriv,
     "leaky_relu": leaky_relu,
@@ -96,7 +100,7 @@ class SimpleGaitNetwork:
 
         #facillitating training, forward passing, and backproppagation
 
-    def __init__(self, layers, activation_func, activation_deriv, output_func=identity):
+    def __init__(self, layers, activation_func, activation_deriv, output_func=identity, output_deriv=identity_deriv):
         self.layers = []
         len_layers = len(layers) - 1
         last = len_layers - 1
@@ -107,7 +111,7 @@ class SimpleGaitNetwork:
             currSize = layers[i + 1]
 
             if i == last:
-                self.layers.append(DenseLayer(prevSize, currSize, output_func, activation_deriv))
+                self.layers.append(DenseLayer(prevSize, currSize, output_func, output_deriv))
             else:
                 self.layers.append(DenseLayer(prevSize, currSize, activation_func, activation_deriv))
 
@@ -224,6 +228,7 @@ def scale_to_joints(scaled_gait):
     gait = scaled_gait * half_range + center
     return np.clip(gait, GA.JOINT_MIN, GA.JOINT_MAX)
 
+
 def load_training_data(run_ga: bool = False):
     chromo_path = os.path.join("outputs", "chromosome.json")
 
@@ -245,52 +250,6 @@ def prepare_data(run_ga: bool = False):
     x = get_cyclic_inputs(GA.N_FRAMES)
     y = scale_to_unit(target_gait)
     return target_gait, ga_scores, x, (x[0::2], y[0::2]), (x[1::2], y[1::2])
-
-def main():
-    from spider_cw.visualization import (
-        plot_foot_paths,
-        plot_footfall,
-        plot_gait,
-        plot_joint_trajectories,
-        plot_loss,
-    )
-
-    np.random.seed(42)
-    os.makedirs("gaits", exist_ok=True)
-
-    # Alternate frames provide a held-out validation set that is independent
-    # of the frames used to update the network weights
-    target_gait, ga_scores, X, (X_train, Y_train), (X_test, Y_test) = prepare_data()
-
-    # The [2, 48, 48, 24] architecture maps sine/cosine phase to 24 joint angles
-    nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
-    losses, test_losses = nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05, x_test=X_test, y_test=Y_test)
-    nn.save("nn_model.json")
-
-    val_loss = nn.loss(nn.forward(X_test), Y_test)
-    print(f"\nValidation Loss: {val_loss:.6f}")
-
-    # Convert predictions to joint-angle units before running the gait fitness checks
-    nn_gait = scale_to_joints(nn.forward(X))
-
-    print(f"\nMean abs error: {np.abs(nn_gait - target_gait).mean():.6f} rad")
-
-    nn_scores = GA.fitness_breakdown(nn_gait)
-
-    print("\n--- Fitness Comparison ---")
-    for key in ["stepping", "coordination", "lift", "smoothness", "total"]:
-        print(
-            f"{key.capitalize():14s} | GA: {ga_scores[key]:.4f} | NN: {nn_scores[key]:.4f}"
-        )
-
-    # Visualise the predicted gait and compare its joint motion with the GA target
-    print("\nGenerating plots and animation...")
-    animate_gait(chromosome=nn_gait, title="Neural Network Spider Gait", save="gaits/nn_spider_gait.gif")
-    plot_loss(losses, test_losses, "nn_loss.png")
-    plot_joint_trajectories(target_gait, nn_gait)
-    plot_gait(nn_gait)
-    plot_footfall(nn_gait)
-    plot_foot_paths(nn_gait)
 
 
 def benchmark_learning_rate():
@@ -342,13 +301,14 @@ def benchmark_learning_rate():
         print(" | ".join(value.ljust(width) for value, width in zip(row, column_widths)))
 
     plot_learning_rate_benchmark(loss_list)
+    return loss_list
 
 
 def benchmark_architecture():
     # Evaluate combinations of hidden-layer widths and depths
     from spider_cw.visualization import plot_architecture_benchmark
 
-    _, _, _, (x_train, y_train), _ = prepare_data()
+    _, _, _, (x_train, y_train), (x_test, y_test) = prepare_data()
 
     SIZES = [8, 16, 48, 96]
     DEPTHS = [1, 2]
@@ -370,6 +330,8 @@ def benchmark_architecture():
             y_train,
             epochs=3000,
             learning_rate=0.05,
+            x_test=x_test,
+            y_test=y_test,
         )
         training_end = time.perf_counter()
         # Record the architecture, its losses, and elapsed training time
@@ -404,11 +366,14 @@ def benchmark_architecture():
         print(" | ".join(value.ljust(width) for value, width in zip(row, column_widths)))
 
     plot_architecture_benchmark(loss_list, SIZES)
+    return loss_list
 
 
 def benchmark_activations():
     # Compare activation functions using the same network structure
-    _, _, _, (x_train, y_train), (x_test, y_test) = prepare_data()
+    from spider_cw.visualization import plot_activation_benchmark
+
+    target_gait, _, x, (x_train, y_train), (x_test, y_test) = prepare_data()
 
     activations = [(relu, relu_deriv), (leaky_relu, leaky_relu_deriv), (sigmoid, sigmoid_deriv), (tanh, tanh_deriv)]
 
@@ -421,12 +386,15 @@ def benchmark_activations():
         print(f"Activation: {activation.__name__}")
 
         nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=activation, activation_deriv=activation_deriv)
+        training_start = time.perf_counter()
         train_losses, test_losses = nn.train(x_train, y_train, epochs=3000, learning_rate=0.05, x_test=x_test, y_test=y_test)
-        # Keep both loss histories for comparison
+        training_end = time.perf_counter()
         loss_list.append({
             "activation": activation.__name__,
             "train_loss": train_losses,
             "test_loss": test_losses,
+            "training_time": training_end - training_start,
+            "prediction": scale_to_joints(nn.predict(x)),
         })
 
     # Summarise the final losses for each activation function
@@ -453,94 +421,8 @@ def benchmark_activations():
     for row in rows:
         print(" | ".join(value.ljust(width) for value, width in zip(row, column_widths)))
 
-
-def plot_all_benchmarks(lr_results, architecture_results, activation_results):
-    # Arrange the three benchmark summaries side by side in one figure
-    fig, axes = plt.subplots(1, 3, figsize=(20, 6))
-
-    # Learning rate comparison
-    ax = axes[0]
-
-    # Extract the tested rates and each run's final train/test losses
-    learning_rates = [r["lr"] for r in lr_results]
-    train_losses = [r["train_loss"][-1] for r in lr_results]
-    test_losses = [r["test_loss"][-1] for r in lr_results]
-
-    # Offset the bars so each learning rate shows both loss values
-    x = np.arange(len(learning_rates))
-    width = 0.35
-
-    ax.bar(x - width / 2, train_losses, width, label="Training loss")
-    ax.bar(x + width / 2, test_losses, width, label="Test loss")
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(learning_rates)
-    ax.set_xlabel("Learning rate")
-    ax.set_ylabel("Final loss")
-    ax.set_title("Learning Rate Comparison")
-    ax.legend()
-    ax.grid(axis="y", alpha=0.3)
-
-    # Architecture comparison
-    ax = axes[1]
-
-    # Label each architecture by its hidden-layer sizes and collect final losses
-    architectures = [
-        " → ".join(map(str, r["hidden_layer"]))
-        for r in architecture_results
-    ]
-    train_losses = [r["train_loss"][-1] for r in architecture_results]
-    test_losses = [r["test_loss"][-1] for r in architecture_results]
-
-    # Use one x-axis position for each tested architecture.
-    x = np.arange(len(architectures))
-
-    # Plot training and test losses together to compare architectures.
-    ax.plot(x, train_losses, marker="o", label="Training loss")
-    ax.plot(x, test_losses, marker="s", label="Test loss")
-
-    
-    ax.set_xticks(x)
-    ax.set_xticklabels(architectures, rotation=60, ha="right")
-    ax.set_xlabel("Hidden layer architecture")
-    ax.set_ylabel("Final loss")
-    ax.set_title("Architecture Comparison")
-    ax.legend()
-    ax.grid(alpha=0.3)
-
-
-    ax = axes[2]
-
-    # Collect the final losses for each activation function
-    activations = [r["activation"] for r in activation_results]
-    train_losses = [r["train_loss"][-1] for r in activation_results]
-    test_losses = [r["test_loss"][-1] for r in activation_results]
-
-    # Assign a shared x-axis position to each activation function
-    x = np.arange(len(activations))
-
-    # Place train and test bars side by side for each activation
-    ax.bar(x - width / 2, train_losses, width, label="Training loss")
-    ax.bar(x + width / 2, test_losses, width, label="Test loss")
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(activations)
-    ax.set_xlabel("Activation function")
-    ax.set_ylabel("Final loss")
-    ax.set_title("Activation Function Comparison")
-    ax.legend()
-    ax.grid(axis="y", alpha=0.3)
-
-    fig.suptitle(
-        "SimpleGaitNetwork – Benchmark Comparison",
-        fontsize=16,
-        fontweight="bold"
-    )
-
-    
-    plt.tight_layout()
-    plt.show()
-
+    plot_activation_benchmark(loss_list, target_gait)
+    return loss_list
 
 def main():
     from spider_cw.visualization import (
@@ -585,10 +467,6 @@ def main():
     plot_gait(nn_gait)
     plot_footfall(nn_gait)
     plot_foot_paths(nn_gait)
-    learning_compare = benchmark_learning_rate()
-    archetecture_compare = benchmark_architecture()
-    activations_compare = benchmark_activations()
-    plot_all_benchmarks(learning_compare,archetecture_compare,activations_compare)
 
 
 if __name__ == "__main__":
