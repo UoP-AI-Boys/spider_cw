@@ -117,7 +117,7 @@ class SimpleGaitNetwork:
 
     def forward(self, inputs):
 
-        #Traverses inputs through all available layers
+        #Traverses inputs through all available layers pushing through inputs
 
         for layer in self.layers:
             inputs = layer.forward(inputs)
@@ -148,7 +148,7 @@ class SimpleGaitNetwork:
             train_losses.append(loss)
 
             loss_grad = (2.0 * error) / n_samples
-            # Backpropagate in reverse, from the output layer to the input layer
+            # Backpropagate the flipped neuron list, from the output layer to the input layer
             self.reversed_layers = self.layers[::-1]
 
             for layer_index in range (len(self.reversed_layers)):
@@ -188,6 +188,7 @@ class SimpleGaitNetwork:
 
     @classmethod
     def load(cls, path):
+        #loads the saved neural network including layers, neurons, weights and biases
         out_path = os.path.join("models", path)
 
         with open(out_path) as f:
