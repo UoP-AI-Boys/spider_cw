@@ -315,6 +315,56 @@ def benchmark_learning_rate():
     return loss_list
 
 
+def benchmark_batch_size():
+    from spider_cw.visualization import plot_batch_size_benchmark
+
+    _, _, _, (x_train, y_train), (x_test, y_test) = prepare_data()
+
+    loss_list = []
+    for batch in [GA.N_FRAMES, 64, 32, 16, 8]:
+        # Reset weights so every learning rate starts from the same initialization
+        np.random.seed(42)
+
+        print(f"Training with batch size: {batch}")
+        nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
+        losses, test_losses = nn.train(
+            x_train,
+            y_train,
+            epochs=3000,
+            learning_rate=0.05,
+            batch_size=batch,
+            x_test=x_test,
+            y_test=y_test,
+        )
+        loss_list.append({
+            "batch_size": batch,
+            "train_loss": losses,
+            "test_loss": test_losses,
+        })
+
+    # Summarise the final losses for each batch size
+    rows = [
+        (
+            f"Batch Size: {result['batch_size']!s}",
+            f"{result['train_loss'][-1]:.6f}",
+            f"{result['test_loss'][-1]:.6f}",
+        )
+        for result in loss_list
+    ]
+    headers = ("Batch Size", "Final train loss", "Test loss")
+    column_widths = [
+        max(len(headers[index]), *(len(row[index]) for row in rows))
+        for index in range(len(headers))
+    ]
+    print("\nBatch Size benchmark results:")
+    print(" | ".join(header.ljust(width) for header, width in zip(headers, column_widths)))
+    print("-+-".join("-" * width for width in column_widths))
+    for row in rows:
+        print(" | ".join(value.ljust(width) for value, width in zip(row, column_widths)))
+
+    plot_batch_size_benchmark(loss_list)
+
+
 def benchmark_architecture():
     # Evaluate combinations of hidden-layer widths and depths
     from spider_cw.visualization import plot_architecture_benchmark
@@ -484,5 +534,6 @@ def main():
 if __name__ == "__main__":
     main()
     # benchmark_learning_rate()
+    # benchmark_batch_size()
     # benchmark_architecture()
     # benchmark_activations()
