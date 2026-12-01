@@ -119,7 +119,7 @@ class SimpleGaitNetwork:
         return inputs
 
     def predict(self, input):
-        output = self.forward(input);
+        output = self.forward(input)
         return output
 
     def loss(self, output, truth):
