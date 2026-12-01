@@ -78,7 +78,7 @@ def bspline_interpolation(chromosome):
 
 
 def decode(chromosome):
-    # Decodes a keyframe'd chromosome to a full gait
+    # Decodes a keyframe chromosome to a full gait
     # (N_KEYFRAMES, 24) chromosome -> (N_FRAMES, 24) gait
 
     return bspline_interpolation(chromosome)

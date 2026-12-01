@@ -64,7 +64,7 @@ class DenseLayer:
     #     number of neurons
     #     an activation function
     #     and the derivative of that activation function (used in backpropagation)
-    # facillitating forward and backward traversal through the nueral net
+    # Facilitating forward and backward traversal through the neural network
 
     def __init__(self, n_inputs, n_neurons, activation, activation_deriv):
         self.weights = np.random.uniform(-0.5, 0.5, size=(n_inputs, n_neurons))
@@ -95,7 +95,7 @@ class DenseLayer:
 
 class SimpleGaitNetwork:
     # creates a neural network of {layer_count} depth
-    # facillitating training, forward passing, and backpropogation
+    # Facilitating training, forward passing, and backpropagation
     def __init__(self, layers, activation_func, activation_deriv, output_func=identity, output_deriv=identity_deriv):
         self.layers = []
         len_layers = len(layers) - 1
@@ -113,7 +113,7 @@ class SimpleGaitNetwork:
 
     def forward(self, inputs):
 
-        #Traverses inputs through all available layers pushing through inputs
+        # Traverses inputs through all available layers, pushing inputs through
 
         for layer in self.layers:
             inputs = layer.forward(inputs)
@@ -127,7 +127,7 @@ class SimpleGaitNetwork:
         return np.mean((np.asarray(output) - np.asarray(truth)) ** 2)
 
     def train(self, x_train, y_train, epochs=3000, learning_rate=0.05, x_test=None, y_test=None):
-        # Compares y_pred and y-train generating a loss value using MSE
+        # Compares y_pred and y_train, generating a loss value using MSE
         # calculates the error gradient and adjusts the weights of each layer by calling
         # the neuron function .backward() according to the confidence
 
@@ -162,7 +162,6 @@ class SimpleGaitNetwork:
         return train_losses, test_losses
 
     def save(self, path):
-        #saves the neural network as a JSON containing the layers, neurons, activation function, the derivative activation function, the weights and biases
         os.makedirs("models", exist_ok=True)
         out_path = os.path.join("models", path)
 
@@ -184,7 +183,7 @@ class SimpleGaitNetwork:
 
     @classmethod
     def load(cls, path):
-        #loads the saved neural network including layers, neurons, weights and biases
+        # Loads the saved neural network, including layers, neurons, weights, and biases
         out_path = os.path.join("models", path)
 
         with open(out_path) as f:
@@ -205,7 +204,7 @@ class SimpleGaitNetwork:
         return net
 
 
-# Create sine/cosine phase coordinates for each frame in the gait cycle
+# Create sine/cosine phase coordinates for every frame in the gait cycle
 def get_cyclic_inputs(n_frames=GA.N_FRAMES):
     angles = 2.0 * np.pi * np.arange(n_frames) / n_frames
     return np.column_stack((np.sin(angles), np.cos(angles)))
@@ -227,7 +226,6 @@ def scale_to_joints(scaled_gait):
 
 
 def load_training_data(run_ga: bool = False):
-    #loads a stored chromosome as the result of the genetic algorithm
     chromo_path = os.path.join("outputs", "chromosome.json")
 
     if not os.path.exists(chromo_path):
@@ -442,9 +440,6 @@ def main():
     # Train the network with tanh activations to predict the target joint values
     nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
     losses, test_losses = nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05, x_test=X_test, y_test=Y_test)
-
-    print("Saving model to \"models/nn_model.json\"...")
-    nn.save("nn_model.json")
 
     # Measure prediction error on held-out data
     val_loss = np.mean((nn.forward(X_test) - Y_test) ** 2)
