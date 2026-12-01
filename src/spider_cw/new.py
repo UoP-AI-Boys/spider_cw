@@ -345,6 +345,7 @@ def train_ga():
 
 
 def main():
+    # Import the plotting helpers used to inspect the best evolved gait
     from spider_cw.visualization import (
         plot_diversity,
         plot_fitness,
@@ -354,6 +355,7 @@ def main():
         plot_leg_spline,
     )
 
+    # Prepare the output folder and a timestamp to keep each run's files distinct
     os.makedirs("gaits", exist_ok=True)
     run_date = (
         str(datetime.now())
@@ -363,13 +365,16 @@ def main():
         .replace(":", "_")
     )
 
+    # Train the genetic algorithm and convert its best chromosome into joint values
     best, history = train_ga()
     best_gait = decode(best)
 
+    # Save the resulting gait data as JSON for reuse.
     chromo_output = os.path.join("outputs", f"chromosome-{run_date}.json")
     with open(chromo_output, "w") as f:
         json.dump(best_gait.tolist(), f, indent=4)
 
+    # Render an animation and diagnostic plots for the best gait and training run
     gaits_path = os.path.join("gaits", f"best-{run_date}.gif")
     animate_gait(best_gait, save=gaits_path)
 

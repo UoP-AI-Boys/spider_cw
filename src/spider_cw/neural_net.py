@@ -430,6 +430,7 @@ def benchmark_activations():
         })
 
     # Summarise the final losses for each activation function
+    # Build one display row per activation, using the final recorded train and test losses
     rows = [
         (
             f"{result['activation']}",
@@ -439,26 +440,33 @@ def benchmark_activations():
         for result in loss_list
     ]
     headers = ("Activation", "Final train loss", "Test loss")
+    # Size each column to fit both its heading and its longest value
     column_widths = [
         max(len(headers[index]), *(len(row[index]) for row in rows))
         for index in range(len(headers))
     ]
+
+    # Print a consistently aligned summary table
     print("\nActivation benchmark results:")
     print(" | ".join(header.ljust(width) for header, width in zip(headers, column_widths)))
     print("-+-".join("-" * width for width in column_widths))
     for row in rows:
         print(" | ".join(value.ljust(width) for value, width in zip(row, column_widths)))
 
+
 def plot_all_benchmarks(lr_results, architecture_results, activation_results):
+    # Arrange the three benchmark summaries side by side in one figure
     fig, axes = plt.subplots(1, 3, figsize=(20, 6))
 
-    # 1. Learning rate comparison
+    # Learning rate comparison
     ax = axes[0]
 
+    # Extract the tested rates and each run's final train/test losses
     learning_rates = [r["lr"] for r in lr_results]
     train_losses = [r["train_loss"][-1] for r in lr_results]
     test_losses = [r["test_loss"][-1] for r in lr_results]
 
+    # Offset the bars so each learning rate shows both loss values
     x = np.arange(len(learning_rates))
     width = 0.35
 
@@ -473,9 +481,10 @@ def plot_all_benchmarks(lr_results, architecture_results, activation_results):
     ax.legend()
     ax.grid(axis="y", alpha=0.3)
 
-    # 2. Architecture comparison
+    # Architecture comparison
     ax = axes[1]
 
+    # Label each architecture by its hidden-layer sizes and collect final losses
     architectures = [
         " → ".join(map(str, r["hidden_layer"]))
         for r in architecture_results
@@ -483,11 +492,14 @@ def plot_all_benchmarks(lr_results, architecture_results, activation_results):
     train_losses = [r["train_loss"][-1] for r in architecture_results]
     test_losses = [r["test_loss"][-1] for r in architecture_results]
 
+    # Use one x-axis position for each tested architecture.
     x = np.arange(len(architectures))
 
+    # Plot training and test losses together to compare architectures.
     ax.plot(x, train_losses, marker="o", label="Training loss")
     ax.plot(x, test_losses, marker="s", label="Test loss")
 
+    
     ax.set_xticks(x)
     ax.set_xticklabels(architectures, rotation=60, ha="right")
     ax.set_xlabel("Hidden layer architecture")
@@ -496,15 +508,18 @@ def plot_all_benchmarks(lr_results, architecture_results, activation_results):
     ax.legend()
     ax.grid(alpha=0.3)
 
-    # 3. Activation function comparison
+
     ax = axes[2]
 
+    # Collect the final losses for each activation function
     activations = [r["activation"] for r in activation_results]
     train_losses = [r["train_loss"][-1] for r in activation_results]
     test_losses = [r["test_loss"][-1] for r in activation_results]
 
+    # Assign a shared x-axis position to each activation function
     x = np.arange(len(activations))
 
+    # Place train and test bars side by side for each activation
     ax.bar(x - width / 2, train_losses, width, label="Training loss")
     ax.bar(x + width / 2, test_losses, width, label="Test loss")
 
@@ -522,6 +537,7 @@ def plot_all_benchmarks(lr_results, architecture_results, activation_results):
         fontweight="bold"
     )
 
+    
     plt.tight_layout()
     plt.show()
 
@@ -535,26 +551,33 @@ def main():
         plot_loss,
     )
 
+    # Fix randomness for repeatable training and ensure the animation folder exists
     np.random.seed(42)
     os.makedirs("gaits", exist_ok=True)
 
+    # Load the target gait, GA scores, and train/test data for the neural network
     target_gait, ga_scores, X, (X_train, Y_train), (X_test, Y_test) = prepare_data()
 
+    # Train the network with tanh activations to predict the target joint values
     nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
     losses, test_losses = nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05, x_test=X_test, y_test=Y_test)
 
+    # Measure prediction error on held-out data
     val_loss = np.mean((nn.forward(X_test) - Y_test) ** 2)
     print(f"\nValidation Loss: {val_loss:.6f}")
 
+    # Convert network predictions to joint angles and evaluate the resulting gait
     nn_gait = scale_to_joints(nn.forward(X))
     nn_scores = GA.fitness_breakdown(nn_gait)
 
+    # Compare the neural-network gait's fitness components with the GA result
     print("\n--- Fitness Comparison ---")
     for key in ["stepping", "coordination", "lift", "smoothness", "total"]:
         print(
             f"{key.capitalize():14s} | GA: {ga_scores[key]:.4f} | NN: {nn_scores[key]:.4f}"
         )
 
+    # Generate the gait animation and plots, then compare benchmark configurations
     print("\nGenerating plots and animation...")
     animate_gait(chromosome=nn_gait, title="Neural Network Spider Gait", save="gaits/nn_spider_gait.gif")
     plot_loss(losses, test_losses, "nn_loss.png")
