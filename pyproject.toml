@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
-    { name = "jpuf0", email = "jpuf@jpuf.xyz" }
+    { name = "jpuf0", email = "jpuf@jpuf.xyz" },
+    { name = "Beermerchant", email = "up2283950@myport.ac.uk" },
+    { name = "beaujo-sys", email = "woodbeau0@gmail.com" },
+    { name = "Connor", email = "cljyt123@gmail.com" }
 ]
 requires-python = ">=3.14"
 dependencies = [
@@ -14,8 +17,8 @@ dependencies = [
 ]
 
 [project.scripts]
-spider-cw = "spider_cw.new:main"
-nn = "spider_cw.neural_net:main"
+spider-cw   = "spider_cw.genetic_algo:main"
+nn          = "spider_cw.neural_net:main"
 
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]

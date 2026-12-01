@@ -119,7 +119,7 @@ def lift_fitness(coxa, foot_height):
     # A leg should be raised while swinging forward and down
     # while pushing back
 
-    # Correlate coxa velocity with femur height
+    # Correlate coxa velocity with foot height
     # np.roll wraps around because the gait loops
 
     velocity = np.roll(coxa, -1, axis=0) - coxa

@@ -165,12 +165,13 @@ def plot_loss(train_loss, test_loss, file_name="loss.png"):
     save_path = os.path.join("visualisations", file_name)
 
     fig, ax = plt.subplots(figsize=(10, 5))
-    ax.plot(train_loss, label="Train")
-    ax.plot(test_loss, label="Test")
+    ax.plot(train_loss, "-", label="Train")
+    ax.plot(test_loss, "--", label="Test")
     ax.set_title("Loss over Epochs")
     ax.set_xlabel("Epoch")
     ax.set_ylabel("Loss")
     ax.set_yscale("log")
+    ax.legend()
     ax.grid(True, alpha=0.3)
     fig.savefig(save_path, dpi=300)
 
