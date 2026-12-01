@@ -161,6 +161,7 @@ class SimpleGaitNetwork:
         return train_losses, test_losses
 
     def save(self, path):
+        os.makedirs("models", exist_ok=True)
         out_path = os.path.join("models", path)
 
         layers = [
