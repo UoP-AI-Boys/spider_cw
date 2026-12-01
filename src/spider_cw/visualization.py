@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LogNorm
 
-import spider_cw.new as GA
+import spider_cw.genetic_algo as GA
 from spider_cw.kinematics import foot_positions
 
 LEG_NAMES = ["L1", "L2", "L3", "L4", "R4", "R3", "R2", "R1"]

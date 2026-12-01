@@ -5,7 +5,7 @@ from itertools import product
 
 import numpy as np
 
-import spider_cw.new as GA
+import spider_cw.genetic_algo as GA
 from spider_cw.plot import animate_gait
 
 
@@ -59,13 +59,12 @@ ACTIVATIONS = {
 
 
 class DenseLayer:
-
-    #creates a single layer collection of neurons taking:
-        #inputs
-        #neurons
-        #an activation function
-        #and the derivative of that activation function (used in backpropagation)
-    #facillitating forward and backward traversal through the nueral net
+    # Creates a single layer collection of neurons taking:
+    #     number of inputs
+    #     number of neurons
+    #     an activation function
+    #     and the derivative of that activation function (used in backpropagation)
+    # facillitating forward and backward traversal through the nueral net
 
     def __init__(self, n_inputs, n_neurons, activation, activation_deriv):
         self.weights = np.random.uniform(-0.5, 0.5, size=(n_inputs, n_neurons))
@@ -73,14 +72,14 @@ class DenseLayer:
         self.activation = activation
         self.activation_deriv = activation_deriv
 
-    #passes inputs through the layer
+    # passes inputs through the layer
     def forward(self, inputs):
         self.inputs = inputs
         self.z = inputs @ self.weights + self.biases
         self.output = self.activation(self.z)
         return self.output
 
-    #backpropagates through the neural network updating the weights and biases accordingly
+    # backpropagates through the neural network updating the weights and biases accordingly
     def backward(self, d_output, learning_rate):
         dz = d_output * self.activation_deriv(self.z)
 
@@ -95,11 +94,8 @@ class DenseLayer:
 
 
 class SimpleGaitNetwork:
-
-        #creates a neural network of {layer_count} depth
-
-        #facillitating training, forward passing, and backproppagation
-
+    # creates a neural network of {layer_count} depth
+    # facillitating training, forward passing, and backpropogation
     def __init__(self, layers, activation_func, activation_deriv, output_func=identity, output_deriv=identity_deriv):
         self.layers = []
         len_layers = len(layers) - 1
@@ -131,10 +127,9 @@ class SimpleGaitNetwork:
         return np.mean((np.asarray(output) - np.asarray(truth)) ** 2)
 
     def train(self, x_train, y_train, epochs=3000, learning_rate=0.05, x_test=None, y_test=None):
-
-        #compares y_pred and y-train generating a loss value using MSE
-        #calculates the error gradient and adjusts the weights of each layer by calling
-        #the neuron function .backward() according to the confidence
+        # Compares y_pred and y-train generating a loss value using MSE
+        # calculates the error gradient and adjusts the weights of each layer by calling
+        # the neuron function .backward() according to the confidence
 
         n_samples = len(x_train)
         train_losses = []
@@ -424,6 +419,7 @@ def benchmark_activations():
 
     plot_activation_benchmark(loss_list, target_gait)
     return loss_list
+
 
 def main():
     from spider_cw.visualization import (
