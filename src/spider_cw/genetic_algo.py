@@ -25,7 +25,7 @@ JOINT_MAX = np.tile([0.35, -0.50, -0.70], N_LEGS)  # shape (24,)
 
 # Fitness Params
 COXA_FORWARD_SIGN = np.array([-1, -1, -1, -1, 1, 1, 1, 1])
-TARGET_STRIDE = 1.6
+TARGET_STRIDE = 0.5
 SMOOTH_SCALE = 0.1  # bigger = allows more jerky movement
 WEIGHTS = {"stepping": 1.0, "coordination": 2.0, "lift": 1.0, "smoothness": 1.0}
 
@@ -329,6 +329,23 @@ def train_ga():
     return best_ever, history
 
 
+def benchmark_stepping_fitness():
+    from spider_cw.visualization import plot_fitness
+    global TARGET_STRIDE
+    original = TARGET_STRIDE
+    strides = [0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.6]
+    try:
+        for stride in strides:
+            TARGET_STRIDE = stride
+
+            best, history = train_ga()
+            os.makedirs("visualisations", exist_ok=True)
+            plot_fitness(history, f"fitness_stepping_bench_{stride}.png")
+    finally:
+        TARGET_STRIDE = original
+
+
+
 def main():
     # Import the plotting helpers used to inspect the best evolved gait
     from spider_cw.visualization import (
@@ -375,3 +392,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # benchmark_stepping_fitness()

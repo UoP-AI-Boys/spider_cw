@@ -126,35 +126,50 @@ class SimpleGaitNetwork:
     def loss(self, output, truth):
         return np.mean((np.asarray(output) - np.asarray(truth)) ** 2)
 
-    def train(self, x_train, y_train, epochs=3000, learning_rate=0.05, x_test=None, y_test=None):
+    def train(
+        self,
+        x_train,
+        y_train,
+        epochs=3000,
+        learning_rate=0.05,
+        batch_size=32,
+        x_test=None,
+        y_test=None
+    ):
         # Compares y_pred and y_train, generating a loss value using MSE
         # calculates the error gradient and adjusts the weights of each layer by calling
         # the neuron function .backward() according to the confidence
 
-        n_samples = len(x_train)
+        batch = batch_size or len(x_train)
         train_losses = []
         test_losses = []
 
-        for epoch in range(1, epochs + 1):
-            y_pred = self.forward(x_train)
+        # Layers in backpropagation order (output -> input)
+        reversed_layers = self.layers[::-1]
 
-            error = y_pred - y_train
-            loss = self.loss(y_pred, y_train)
+        for epoch in range(1, epochs + 1):
+            # Shuffle so each epoch's batches contain different frames
+            order = np.random.permutation(len(x_train))
+            inputs_s, outputs_s = x_train[order], y_train[order]
+
+            for b in range(0, len(x_train), batch):
+                batch_x = inputs_s[b:b+batch]
+                batch_y = outputs_s[b:b+batch]
+
+                y_pred = self.forward(batch_x)
+                error = y_pred - batch_y
+
+                grad = (2.0 * error) / error.size
+
+                for layer in reversed_layers:
+                    grad = layer.backward(grad, learning_rate)
+
+            # Measure train and test loss
+            loss = self.loss(self.predict(x_train), y_train)
             train_losses.append(loss)
 
-            loss_grad = (2.0 * error) / n_samples
-            # Backpropagate the flipped neuron list, from the output layer to the input layer
-            self.reversed_layers = self.layers[::-1]
-
-            for layer_index in range (len(self.reversed_layers)):
-                if layer_index == 0:
-                    self.grad = self.reversed_layers[layer_index].backward(loss_grad,learning_rate)
-                else:
-                    self.grad = self.reversed_layers[layer_index].backward(self.grad,learning_rate)
-
             if x_test is not None and y_test is not None:
-                test_loss = self.loss(self.predict(x_test), y_test)
-                test_losses.append(test_loss)
+                test_losses.append(self.loss(self.predict(x_test), y_test))
 
             if epoch % 500 == 0 or epoch == 1:
                 print(f"Epoch {epoch:4d}/{epochs} | Loss: {loss:.6f}")
@@ -255,7 +270,7 @@ def benchmark_learning_rate():
     _, _, _, (x_train, y_train), (x_test, y_test) = prepare_data()
 
     loss_list = []
-    for lr in [0.005, 0.01, 0.05, 0.1, 0.5]:
+    for lr in [0.005, 0.01, 0.05, 0.1, 0.5, 1.0, 1.5]:
         # Reset weights so every learning rate starts from the same initialization
         np.random.seed(42)
 
