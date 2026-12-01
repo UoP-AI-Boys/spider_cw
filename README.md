@@ -1,9 +1,18 @@
 # spider_cw
 
+This project evolves a spider gait with a genetic algorithm, then trains a
+neural network to reproduce the resulting joint angles. The package includes
+kinematics, fitness evaluation, neural-network training, benchmarking and
+plotting utilities.
+
 ## Requirements
 
-- **Python**: see `requires-python` in `pyproject.toml` for the supported version.
-- **[uv](https://docs.astral.sh/uv/)** (strongly recommended): used for dependency management, virtual environments and running the project.
+- **Python**: Python 3.14 or later.
+- **[uv](https://docs.astral.sh/uv/)** (strongly recommended): used for dependency
+  management, virtual environments and running the project.
+- **Python dependencies**: NumPy and Matplotlib. TensorFlow is currently declared
+  as a project dependency, but the implemented gait and neural-network code uses
+  NumPy directly.
 
 ## Getting started
 
@@ -31,11 +40,80 @@ uv sync
 
 ### 3. Run the project
 
+The two main workflows are currently run as Python modules.
+
+Run the genetic algorithm and generate plots and the animation for the best gait:
+
 ```sh
-uv run spider-cw
+uv run python -m spider_cw.genetic_algo
 ```
 
-`uv run` always runs inside the project's virtual environment, so you don't need to activate it manually.
+Run the neural-network training workflow:
+
+```sh
+uv run python -m spider_cw.neural_net
+```
+
+The neural-network workflow first looks for `outputs/chromosome.json`. If the
+file is missing, it runs the genetic algorithm to generate a target gait.
+
+`uv run` always runs inside the project's virtual environment, so you do not
+need to activate it manually.
+
+## Running benchmarks
+
+The neural-network module provides benchmark functions for learning rate,
+architecture and activation function comparisons. They are currently enabled by
+calling the relevant function from Python:
+
+```python
+from spider_cw.neural_net import (
+    benchmark_activations,
+    benchmark_architecture,
+    benchmark_learning_rate,
+)
+
+benchmark_learning_rate()
+benchmark_architecture()
+benchmark_activations()
+```
+
+Uncommenting the benchmark calls at the bottom of `neural_net.py` also runs
+them when the module is executed.
+
+## Outputs
+
+Generated files are saved in the following directories:
+
+- `gaits/` — spider gait animations and the neural-network gait animation.
+- `visualisations/` — fitness, diversity, foot-path, footfall, gait, loss and
+  neural-network trajectory plots.
+- `outputs/chromosome.json` — the best evolved gait saved as joint angles.
+- `models/` — neural-network JSON files when `SimpleGaitNetwork.save()` is called.
+
+Output directories are created automatically when they are needed.
+
+The genetic algorithm can also create periodic gait animations when debugging
+is enabled. Set the following environment variables to control it:
+
+```sh
+# macOS / Linux
+DEBUG_GAIT_PROGRESS=true MAX_RENDER_THREADS=4 uv run python -m spider_cw.genetic_algo
+
+# Windows (PowerShell)
+$env:DEBUG_GAIT_PROGRESS="true"
+$env:MAX_RENDER_THREADS="4"
+uv run python -m spider_cw.genetic_algo
+```
+
+The neural-network entry point is also available as the `nn` project command:
+
+```sh
+uv run nn
+```
+
+The `spider-cw` command listed in older project configuration is not currently
+backed by a `new.py` module and should not be used.
 
 ## Virtual environments
 
@@ -63,7 +141,7 @@ uv is recommended, but if you can't use it, plain `venv` + `pip` works:
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
 pip install -e .
-spider-cw
+python -m spider_cw.genetic_algo
 ```
 
 Note that this ignores `uv.lock`, so you may end up with slightly different dependency versions to everyone else. If something works for you but not for others (or vice versa), switch to uv first when debugging.
@@ -83,7 +161,7 @@ Commit both `pyproject.toml` and `uv.lock` whenever dependencies change. After p
 
 ## Project structure
 
-This project uses the [src layout](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/):
+This project uses the Python `src` layout:
 
 ```
 spider_cw
@@ -93,10 +171,19 @@ spider_cw
 ├── src
 │   └── spider_cw           # the actual package
 │       ├── __init__.py
-│       └── main.py         # program entry point
-└── tests                   # tests live outside src/
+│       ├── genetic_algo.py # genetic algorithm and fitness functions
+│       ├── kinematics.py   # spider joint and foot kinematics
+│       ├── neural_net.py   # NumPy neural network and benchmarks
+│       ├── plot.py         # 3D gait animation
+│       └── visualization.py # benchmark and gait plots
+├── gaits                   # generated gait animations
+├── outputs                 # evolved gait chromosome data
+├── models                  # saved neural-network data
+└── visualisations          # generated plots
 ```
 
 - All source code goes in `src/spider_cw/`.
-- Import between modules using the package name, e.g. `from spider_cw.parser import parse_page`.
-- Don't run files inside `src/` directly (`python src/spider_cw/main.py`); relative imports will break. Use `uv run spider-cw` instead.
+- Import modules using the package name, for example
+  `from spider_cw.genetic_algo import train_ga`.
+- Do not run files inside `src/` directly. Use `uv run python -m ...` so package
+  imports are resolved correctly.
