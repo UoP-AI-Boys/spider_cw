@@ -1,6 +1,7 @@
 import json
 import os
 import time
+import datetime
 from itertools import product
 
 import numpy as np
@@ -186,7 +187,16 @@ def prepare_data(run_ga: bool = False):
     y = scale_to_unit(target_gait)
     return target_gait, ga_scores, x, (x[0::2], y[0::2]), (x[1::2], y[1::2])
 
-
+def Save_Neural_network():
+    os.makedirs("NN", exist_ok=True)
+    run_date = (
+        str(datetime.now())
+        .replace(" ", "_")
+        .replace(".", "_")
+        .replace("-", "_")
+        .replace(":", "_")
+    )
+    nn_output = os.path.join("outputs", f"chromosome-{run_date}.json")
 def main():
     from spider_cw.visualization import (
         plot_foot_paths,
