@@ -43,7 +43,6 @@ STALL_GENERATIONS = 100  # stop if the best fitness hasn't improved for this lon
 
 # Chromosome Stuff
 def random_chromosome(rng):
-
     # Initialize keyframes around joint-range centres to avoid extreme starts
 
     # INITIAL_SPREAD is a fraction of each joint's half-range; the default 0.25
@@ -55,7 +54,6 @@ def random_chromosome(rng):
 
 
 def bspline_interpolation(chromosome):
-
     # Periodic uniform cubic B-spline interpolation
 
     # Keyframes act as control points. Each frame is a
@@ -80,7 +78,6 @@ def bspline_interpolation(chromosome):
 
 
 def decode(chromosome):
-
     # Decodes a keyframe'd chromosome to a full gait
     # (N_KEYFRAMES, 24) chromosome -> (N_FRAMES, 24) gait
 
@@ -89,7 +86,6 @@ def decode(chromosome):
 
 # Fitness Stuff
 def correlation(x, y):
-
     # How similarly 2 values move over time, from -1 to 1.
 
     # 1 = rise and fall together
@@ -102,7 +98,6 @@ def correlation(x, y):
 
 
 def stepping_fitness(coxa):
-
     # Each leg's coxa swing (max - min) should match TARGET_STRIDE
     # prevents the GA from settling on a gait that stands still
 
@@ -112,7 +107,6 @@ def stepping_fitness(coxa):
 
 
 def coordination_fitness(coxa):
-
     # Neighbouring legs should be out of sync
     # Correlation -1 -> score 1
     # Correlation 1  -> score 0
@@ -122,12 +116,10 @@ def coordination_fitness(coxa):
 
 
 def lift_fitness(coxa, foot_height):
-
     # A leg should be raised while swinging forward and down
     # while pushing back
-    
+
     # Correlate coxa velocity with femur height
-    
     # np.roll wraps around because the gait loops
 
     velocity = np.roll(coxa, -1, axis=0) - coxa
@@ -136,9 +128,7 @@ def lift_fitness(coxa, foot_height):
 
 
 def smoothness_fitness(chromosome):
-
     # Penalise sudden jerks / large accelerations / fast oscillation
-    
     # Average squared acceleration between frames
 
     norm = chromosome / (JOINT_MAX - JOINT_MIN)
@@ -147,7 +137,6 @@ def smoothness_fitness(chromosome):
 
 
 def fitness_breakdown(chromosome):
-
     # Return component scores and their weighted sum.
 
     # Each component is in [0, 1]. WEIGHTS expresses its relative importance
@@ -176,7 +165,6 @@ def fitness(chromosome):
 
 
 def tournament_select(population, fitnesses, rng):
-
     # Pick TOURNAMENT_SIZE distinct candidates and return the fittest
 
     # A small tournament balances selection pressure with continued population
@@ -188,12 +176,11 @@ def tournament_select(population, fitnesses, rng):
 
 
 def crossover(parent1, parent2, rng):
-
     # Apply uniform crossover independently to each leg with CROSSOVER_RATE
 
     # For a selected leg, exchange all keyframes and all three joint columns
     # between parents, preserving the leg's complete movement as one block
-    
+
     # If crossover is skipped, return unchanged copies of both parents
 
     child1, child2 = parent1.copy(), parent2.copy()
@@ -211,7 +198,6 @@ def crossover(parent1, parent2, rng):
 
 
 def mutate(chromosome, rng):
-
     # Mutate genes independently with range-scaled Gaussian noise
 
     # MUTATION_RATE is the per-gene probability. MUTATION_STRENGTH sets the
@@ -228,12 +214,11 @@ def mutate(chromosome, rng):
 
 
 def train_ga():
-
     # Run the GA and return the best chromosome and per-generation history
 
     # The history records best and mean fitness, the best chromosome's component
     # scores, and normalized gene spread as a diversity measure
-    
+
     # The best chromosome is retained across generations, including
     # when a stop condition ends training before the generation limit
 
@@ -370,7 +355,8 @@ def main():
     best_gait = decode(best)
 
     # Save the resulting gait data as JSON for reuse.
-    chromo_output = os.path.join("outputs", f"chromosome-{run_date}.json")
+    os.makedirs("outputs", exist_ok=True)
+    chromo_output = os.path.join("outputs", "chromosome.json")
     with open(chromo_output, "w") as f:
         json.dump(best_gait.tolist(), f, indent=4)
 

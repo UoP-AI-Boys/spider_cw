@@ -14,8 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-spider-cw = "spider_cw.old_files.main:main"
-main = "spider_cw.new:main"
+spider-cw = "spider_cw.new:main"
 nn = "spider_cw.neural_net:main"
 
 [build-system]
