@@ -39,10 +39,6 @@ def tanh(x):
 def tanh_deriv(x):
     return 1.0 - np.tanh(x) ** 2
 
-def softmax(x):
-    e_x = np.exp(x - np.max(x))
-    return e_x / e_x.sum(axis=0, keepdims=True)
-
 
 class DenseLayer:
     """
@@ -101,24 +97,35 @@ class SimpleGaitNetwork:
                 self.layers.append(DenseLayer(prevSize, currSize, activation_func, activation_deriv))
 
     def forward(self, inputs):
-        '''traverses inputs through all available layers'''
+        """
+        Traverses inputs through all available layers
+        """
         for layer in self.layers:
             inputs = layer.forward(inputs)
         return inputs
 
-    def train(self, x_train, y_train, epochs=3000, learning_rate=0.05):
-        '''compares y_pred and y-train generating a loss value using MSE
+    def predict(self, input):
+        output = self.forward(input);
+        return output
+
+    def loss(self, output, truth):
+        return np.mean((np.asarray(output) - np.asarray(truth)) ** 2)
+
+    def train(self, x_train, y_train, epochs=3000, learning_rate=0.05, x_test=None, y_test=None):
+        """
+        compares y_pred and y-train generating a loss value using MSE
         calculates the error gradient and adjusts the weights of each layer by calling
         the neuron function .backward() according to the confidence
-        '''
+        """
         n_samples = len(x_train)
         train_losses = []
+        test_losses = []
 
         for epoch in range(1, epochs + 1):
             y_pred = self.forward(x_train)
 
             error = y_pred - y_train
-            loss = np.mean(error**2)
+            loss = self.loss(y_pred, y_train)
             train_losses.append(loss)
 
             loss_grad = (2.0 * error) / n_samples
@@ -130,10 +137,14 @@ class SimpleGaitNetwork:
                 else:
                     self.grad = self.reversed_layers[layer_index].backward(self.grad,learning_rate)
 
+            if x_test is not None and y_test is not None:
+                test_loss = self.loss(self.predict(x_test), y_test)
+                test_losses.append(test_loss)
+
             if epoch % 500 == 0 or epoch == 1:
                 print(f"Epoch {epoch:4d}/{epochs} | Loss: {loss:.6f}")
 
-        return train_losses
+        return train_losses, test_losses
 
 
 def get_cyclic_inputs(n_frames=GA.N_FRAMES): # Generate a position on a circle for each frame (each position the spider gait is in the walking cycle)
@@ -182,6 +193,7 @@ def main():
         plot_footfall,
         plot_gait,
         plot_joint_trajectories,
+        plot_loss,
     )
 
     np.random.seed(42)
@@ -190,7 +202,7 @@ def main():
     target_gait, ga_scores, X, (X_train, Y_train), (X_test, Y_test) = prepare_data()
 
     nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
-    nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05)
+    losses, test_losses = nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05, x_test=X_test, y_test=Y_test)
 
     val_loss = np.mean((nn.forward(X_test) - Y_test) ** 2)
     print(f"\nValidation Loss: {val_loss:.6f}")
@@ -206,6 +218,7 @@ def main():
 
     print("\nGenerating plots and animation...")
     animate_gait(chromosome=nn_gait, title="Neural Network Spider Gait", save="gaits/nn_spider_gait.gif")
+    plot_loss(losses, test_losses, "nn_loss.png")
     plot_joint_trajectories(target_gait, nn_gait)
     plot_gait(nn_gait)
     plot_footfall(nn_gait)
@@ -223,14 +236,19 @@ def benchmark_learning_rate():
 
         print(f"Training with learning rate: {lr}")
         nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
-        losses = nn.train(
+        losses, test_losses = nn.train(
             x_train,
             y_train,
             epochs=3000,
             learning_rate=lr,
+            x_test=x_test,
+            y_test=y_test,
         )
-        test_loss = float(np.mean((nn.forward(x_test) - y_test) ** 2))
-        loss_list.append({"lr": lr, "train_loss": losses, "test_loss": [test_loss]})
+        loss_list.append({
+            "lr": lr,
+            "train_loss": losses,
+            "test_loss": test_losses,
+        })
 
     rows = [
         (
@@ -257,7 +275,7 @@ def benchmark_learning_rate():
 def benchmark_architecture():
     from spider_cw.visualization import plot_architecture_benchmark
 
-    _, _, _, (x_train, y_train), (x_test, y_test) = prepare_data()
+    _, _, _, (x_train, y_train), _ = prepare_data()
 
     SIZES = [8, 16, 48, 96]
     DEPTHS = [1, 2]
@@ -273,19 +291,18 @@ def benchmark_architecture():
         print(f"Training with layers: {[2, *layer, 24]}")
         nn = SimpleGaitNetwork(layers=[2, *layer, 24], activation_func=tanh, activation_deriv=tanh_deriv)
         training_start = time.perf_counter()
-        losses = nn.train(
+        train_loss, test_loss = nn.train(
             x_train,
             y_train,
             epochs=3000,
             learning_rate=0.05,
         )
         training_end = time.perf_counter()
-        test_loss = float(np.mean((nn.forward(x_test) - y_test) ** 2))
         loss_list.append(
             {
                 "hidden_layer": layer,
-                "train_loss": losses,
-                "test_loss": [test_loss],
+                "train_loss": train_loss,
+                "test_loss": test_loss,
                 "training_time": training_end - training_start,
             }
         )
@@ -326,12 +343,11 @@ def benchmark_activations():
         print(f"Activation: {activation.__name__}")
 
         nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=activation, activation_deriv=activation_deriv)
-        train_losses = nn.train(x_train, y_train, epochs=3000, learning_rate=0.05)
-        test_loss = float(np.mean((nn.forward(x_test) - y_test) ** 2))
+        train_losses, test_losses = nn.train(x_train, y_train, epochs=3000, learning_rate=0.05, x_test=x_test, y_test=y_test)
         loss_list.append({
             "activation": activation.__name__,
             "train_loss": train_losses,
-            "test_loss": [test_loss],
+            "test_loss": test_losses,
         })
 
     rows = [
