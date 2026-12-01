@@ -45,13 +45,13 @@ The two main workflows are currently run as Python modules.
 Run the genetic algorithm and generate plots and the animation for the best gait:
 
 ```sh
-uv run python -m spider_cw.genetic_algo
+uv run genetic_algo
 ```
 
 Run the neural-network training workflow:
 
 ```sh
-uv run python -m spider_cw.neural_net
+uv run neural_net
 ```
 
 The neural-network workflow first looks for `outputs/chromosome.json`. If the
@@ -59,27 +59,6 @@ file is missing, it runs the genetic algorithm to generate a target gait.
 
 `uv run` always runs inside the project's virtual environment, so you do not
 need to activate it manually.
-
-## Running benchmarks
-
-The neural-network module provides benchmark functions for learning rate,
-architecture and activation function comparisons. They are currently enabled by
-calling the relevant function from Python:
-
-```python
-from spider_cw.neural_net import (
-    benchmark_activations,
-    benchmark_architecture,
-    benchmark_learning_rate,
-)
-
-benchmark_learning_rate()
-benchmark_architecture()
-benchmark_activations()
-```
-
-Uncommenting the benchmark calls at the bottom of `neural_net.py` also runs
-them when the module is executed.
 
 ## Outputs
 
@@ -105,15 +84,6 @@ $env:DEBUG_GAIT_PROGRESS="true"
 $env:MAX_RENDER_THREADS="4"
 uv run python -m spider_cw.genetic_algo
 ```
-
-The neural-network entry point is also available as the `nn` project command:
-
-```sh
-uv run nn
-```
-
-The `spider-cw` command listed in older project configuration is not currently
-backed by a `new.py` module and should not be used.
 
 ## Virtual environments
 
