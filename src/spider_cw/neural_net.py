@@ -167,6 +167,7 @@ class SimpleGaitNetwork:
         return train_losses, test_losses
 
     def save(self, path):
+        #saves the neural network as a JSON containing the layers, neurons, activation function, the derivative activation function, the weights and biases
         os.makedirs("models", exist_ok=True)
         out_path = os.path.join("models", path)
 
@@ -209,7 +210,7 @@ class SimpleGaitNetwork:
         return net
 
 
-# Create sine/cosine phase coordinates for every frame in the gait cycle
+# Create sine/cosine phase coordinates for each frame in the gait cycle
 def get_cyclic_inputs(n_frames=GA.N_FRAMES):
     angles = 2.0 * np.pi * np.arange(n_frames) / n_frames
     return np.column_stack((np.sin(angles), np.cos(angles)))
@@ -231,6 +232,7 @@ def scale_to_joints(scaled_gait):
 
 
 def load_training_data(run_ga: bool = False):
+    #loads a stored chromosome as the result of the genetic algorithm
     chromo_path = os.path.join("outputs", "chromosome.json")
 
     if not os.path.exists(chromo_path):
