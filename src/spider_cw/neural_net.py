@@ -40,6 +40,18 @@ def tanh(x):
 def tanh_deriv(x):
     return 1.0 - np.tanh(x) ** 2
 
+ACTIVATIONS = {
+    "identity": identity,
+    "relu": relu,
+    "relu_deriv": relu_deriv,
+    "leaky_relu": leaky_relu,
+    "leaky_relu_deriv": leaky_relu_deriv,
+    "sigmoid": sigmoid,
+    "sigmoid_deriv": sigmoid_deriv,
+    "tanh": tanh,
+    "tanh_deriv": tanh_deriv
+}
+
 
 class DenseLayer:
     """
@@ -85,10 +97,11 @@ class SimpleGaitNetwork:
     """
     def __init__(self, layers, activation_func, activation_deriv, output_func=identity):
         self.layers = []
-        last = len(layers) - 1
+        len_layers = len(layers) - 1
+        last = len_layers - 1
 
         # layer_count = 4; range(layer_count) -> 0, 1, 2, 3
-        for i in range(len(layers) - 1):
+        for i in range(len_layers):
             prevSize = layers[i]
             currSize = layers[i + 1]
 
@@ -147,6 +160,46 @@ class SimpleGaitNetwork:
 
         return train_losses, test_losses
 
+    def save(self, path):
+        out_path = os.path.join("models", path)
+
+        layers = [
+            {
+                "activation": layer.activation.__name__,
+                "activation_deriv": layer.activation_deriv.__name__,
+                "weights": layer.weights.tolist(),
+                "biases": layer.biases.tolist(),
+            }
+            for layer in self.layers
+        ]
+
+        data = {
+            "layers": layers,
+        }
+        with open(out_path, "w") as f:
+            json.dump(data, f, indent=4)
+
+    @classmethod
+    def load(cls, path):
+        out_path = os.path.join("models", path)
+
+        with open(out_path) as f:
+            data = json.load(f)
+
+        net = cls.__new__(cls)
+        net.layers = []
+        for layer_data in data["layers"]:
+            weights = np.array(layer_data["weights"])
+            biases = np.array(layer_data["biases"])
+            activation = ACTIVATIONS[layer_data["activation"]]
+            activation_deriv = ACTIVATIONS[layer_data["activation_deriv"]]
+
+            layer = DenseLayer(weights.shape[0], weights.shape[1], activation, activation_deriv)
+            layer.weights = weights
+            layer.biases = biases
+            net.layers.append(layer)
+        return net
+
 
 def get_cyclic_inputs(n_frames=GA.N_FRAMES): # Generate a position on a circle for each frame (each position the spider gait is in the walking cycle)
     angles = 2.0 * np.pi * np.arange(n_frames) / n_frames
@@ -187,16 +240,6 @@ def prepare_data(run_ga: bool = False):
     y = scale_to_unit(target_gait)
     return target_gait, ga_scores, x, (x[0::2], y[0::2]), (x[1::2], y[1::2])
 
-def Save_Neural_network():
-    os.makedirs("NN", exist_ok=True)
-    run_date = (
-        str(datetime.now())
-        .replace(" ", "_")
-        .replace(".", "_")
-        .replace("-", "_")
-        .replace(":", "_")
-    )
-    nn_output = os.path.join("outputs", f"chromosome-{run_date}.json")
 def main():
     from spider_cw.visualization import (
         plot_foot_paths,
@@ -213,11 +256,15 @@ def main():
 
     nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
     losses, test_losses = nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05, x_test=X_test, y_test=Y_test)
+    nn.save("nn_model.json")
 
-    val_loss = np.mean((nn.forward(X_test) - Y_test) ** 2)
+    val_loss = nn.loss(nn.forward(X_test), Y_test)
     print(f"\nValidation Loss: {val_loss:.6f}")
 
     nn_gait = scale_to_joints(nn.forward(X))
+
+    print(f"\nMean abs error: {np.abs(nn_gait - target_gait).mean():.6f} rad")
+
     nn_scores = GA.fitness_breakdown(nn_gait)
 
     print("\n--- Fitness Comparison ---")
