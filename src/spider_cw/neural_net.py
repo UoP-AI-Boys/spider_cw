@@ -3,6 +3,7 @@ import os
 import time
 import datetime
 from itertools import product
+import matplotlib as plt
 
 import numpy as np
 
@@ -197,42 +198,9 @@ def Save_Neural_network():
         .replace(":", "_")
     )
     nn_output = os.path.join("outputs", f"chromosome-{run_date}.json")
-def main():
-    from spider_cw.visualization import (
-        plot_foot_paths,
-        plot_footfall,
-        plot_gait,
-        plot_joint_trajectories,
-        plot_loss,
-    )
 
-    np.random.seed(42)
-    os.makedirs("gaits", exist_ok=True)
 
-    target_gait, ga_scores, X, (X_train, Y_train), (X_test, Y_test) = prepare_data()
 
-    nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
-    losses, test_losses = nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05, x_test=X_test, y_test=Y_test)
-
-    val_loss = np.mean((nn.forward(X_test) - Y_test) ** 2)
-    print(f"\nValidation Loss: {val_loss:.6f}")
-
-    nn_gait = scale_to_joints(nn.forward(X))
-    nn_scores = GA.fitness_breakdown(nn_gait)
-
-    print("\n--- Fitness Comparison ---")
-    for key in ["stepping", "coordination", "lift", "smoothness", "total"]:
-        print(
-            f"{key.capitalize():14s} | GA: {ga_scores[key]:.4f} | NN: {nn_scores[key]:.4f}"
-        )
-
-    print("\nGenerating plots and animation...")
-    animate_gait(chromosome=nn_gait, title="Neural Network Spider Gait", save="gaits/nn_spider_gait.gif")
-    plot_loss(losses, test_losses, "nn_loss.png")
-    plot_joint_trajectories(target_gait, nn_gait)
-    plot_gait(nn_gait)
-    plot_footfall(nn_gait)
-    plot_foot_paths(nn_gait)
 
 
 def benchmark_learning_rate():
@@ -378,6 +346,124 @@ def benchmark_activations():
     print("-+-".join("-" * width for width in column_widths))
     for row in rows:
         print(" | ".join(value.ljust(width) for value, width in zip(row, column_widths)))
+
+def plot_all_benchmarks(lr_results, architecture_results, activation_results):
+    fig, axes = plt.subplots(1, 3, figsize=(20, 6))
+
+    # 1. Learning rate comparison
+    ax = axes[0]
+
+    learning_rates = [r["lr"] for r in lr_results]
+    train_losses = [r["train_loss"][-1] for r in lr_results]
+    test_losses = [r["test_loss"][-1] for r in lr_results]
+
+    x = np.arange(len(learning_rates))
+    width = 0.35
+
+    ax.bar(x - width / 2, train_losses, width, label="Training loss")
+    ax.bar(x + width / 2, test_losses, width, label="Test loss")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(learning_rates)
+    ax.set_xlabel("Learning rate")
+    ax.set_ylabel("Final loss")
+    ax.set_title("Learning Rate Comparison")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+
+    # 2. Architecture comparison
+    ax = axes[1]
+
+    architectures = [
+        " → ".join(map(str, r["hidden_layer"]))
+        for r in architecture_results
+    ]
+    train_losses = [r["train_loss"][-1] for r in architecture_results]
+    test_losses = [r["test_loss"][-1] for r in architecture_results]
+
+    x = np.arange(len(architectures))
+
+    ax.plot(x, train_losses, marker="o", label="Training loss")
+    ax.plot(x, test_losses, marker="s", label="Test loss")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(architectures, rotation=60, ha="right")
+    ax.set_xlabel("Hidden layer architecture")
+    ax.set_ylabel("Final loss")
+    ax.set_title("Architecture Comparison")
+    ax.legend()
+    ax.grid(alpha=0.3)
+
+    # 3. Activation function comparison
+    ax = axes[2]
+
+    activations = [r["activation"] for r in activation_results]
+    train_losses = [r["train_loss"][-1] for r in activation_results]
+    test_losses = [r["test_loss"][-1] for r in activation_results]
+
+    x = np.arange(len(activations))
+
+    ax.bar(x - width / 2, train_losses, width, label="Training loss")
+    ax.bar(x + width / 2, test_losses, width, label="Test loss")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(activations)
+    ax.set_xlabel("Activation function")
+    ax.set_ylabel("Final loss")
+    ax.set_title("Activation Function Comparison")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+
+    fig.suptitle(
+        "SimpleGaitNetwork – Benchmark Comparison",
+        fontsize=16,
+        fontweight="bold"
+    )
+
+    plt.tight_layout()
+    plt.show()
+
+
+def main():
+    from spider_cw.visualization import (
+        plot_foot_paths,
+        plot_footfall,
+        plot_gait,
+        plot_joint_trajectories,
+        plot_loss,
+    )
+
+    np.random.seed(42)
+    os.makedirs("gaits", exist_ok=True)
+
+    target_gait, ga_scores, X, (X_train, Y_train), (X_test, Y_test) = prepare_data()
+
+    nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
+    losses, test_losses = nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05, x_test=X_test, y_test=Y_test)
+
+    val_loss = np.mean((nn.forward(X_test) - Y_test) ** 2)
+    print(f"\nValidation Loss: {val_loss:.6f}")
+
+    nn_gait = scale_to_joints(nn.forward(X))
+    nn_scores = GA.fitness_breakdown(nn_gait)
+
+    print("\n--- Fitness Comparison ---")
+    for key in ["stepping", "coordination", "lift", "smoothness", "total"]:
+        print(
+            f"{key.capitalize():14s} | GA: {ga_scores[key]:.4f} | NN: {nn_scores[key]:.4f}"
+        )
+
+    print("\nGenerating plots and animation...")
+    animate_gait(chromosome=nn_gait, title="Neural Network Spider Gait", save="gaits/nn_spider_gait.gif")
+    plot_loss(losses, test_losses, "nn_loss.png")
+    plot_joint_trajectories(target_gait, nn_gait)
+    plot_gait(nn_gait)
+    plot_footfall(nn_gait)
+    plot_foot_paths(nn_gait)
+    learning_compare = benchmark_learning_rate()
+    archetecture_compare = benchmark_architecture()
+    activations_compare = benchmark_activations()
+    plot_all_benchmarks(learning_compare,archetecture_compare,activations_compare)
 
 
 if __name__ == "__main__":
