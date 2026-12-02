@@ -168,7 +168,9 @@ spider_cw
   
   read neural_network_design.txt which gives context on design decisions
 
-  performance graphs are located in the visualisations folder\
+  performance graphs are located in the visualisations folder
+
+  all gifs are saved in the gaits folder (both the GA and NN generate gifs)
 
 CHARTS:
 
