@@ -488,6 +488,7 @@ def benchmark_activations():
 
 
 def main():
+    #runs the NN saving a gif of the gait to gaits
     from spider_cw.visualization import (
         plot_foot_paths,
         plot_footfall,

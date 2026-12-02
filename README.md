@@ -157,3 +157,13 @@ spider_cw
   `from spider_cw.genetic_algo import train_ga`.
 - Do not run files inside `src/` directly. Use `uv run python -m ...` so package
   imports are resolved correctly.
+
+  to run the stored 
+  NN and GA install UV at https://docs.astral.sh/uv/getting-started/installation/
+  1. open a fresh terminal inside the project folder
+  2. type and enter uv run uv run genetic_algo for the genetic algorithm
+  3. after, type and enter uv run neural_net
+
+  if you want to run the neural net and ga again remove the chromosome file from the outputs folder
+  
+
