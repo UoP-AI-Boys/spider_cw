@@ -16,7 +16,7 @@ MAX_RENDER_THREADS = int(os.getenv("MAX_RENDER_THREADS", "4"))
 
 # Chromosome Encoding
 N_FRAMES = 300  # Frames in final gait
-N_KEYFRAMES = 8  # Keyframes in the chromosome
+N_KEYFRAMES = 10  # Keyframes in the chromosome
 N_LEGS = 8  # Number of legs on the spider
 N_JOINTS = 24  # Total number of joints
 
@@ -27,7 +27,7 @@ JOINT_MAX = np.tile([0.35, -0.50, -0.70], N_LEGS)  # shape (24,)
 COXA_FORWARD_SIGN = np.array([-1, -1, -1, -1, 1, 1, 1, 1])
 TARGET_STRIDE = 0.5
 SMOOTH_SCALE = 0.1  # bigger = allows more jerky movement
-WEIGHTS = {"stepping": 1.0, "coordination": 2.0, "lift": 1.0, "smoothness": 1.0}
+WEIGHTS = {"stepping": 1.0, "coordination": 2.0, "lift": 3.0, "smoothness": 1.0}
 
 # Genetic Algorithm Params
 POPULATION_SIZE = 150

@@ -316,6 +316,7 @@ def benchmark_learning_rate():
 
 
 def benchmark_batch_size():
+    #
     from spider_cw.visualization import plot_batch_size_benchmark
 
     _, _, _, (x_train, y_train), (x_test, y_test) = prepare_data()
