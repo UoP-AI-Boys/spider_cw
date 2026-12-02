@@ -507,6 +507,9 @@ def main():
     nn = SimpleGaitNetwork(layers=[2, 48, 48, 24], activation_func=tanh, activation_deriv=tanh_deriv)
     losses, test_losses = nn.train(X_train, Y_train, epochs=3000, learning_rate=0.05, x_test=X_test, y_test=Y_test)
 
+    print("Saving model to \"models/nn_model.json\"...")
+    nn.save("nn_model.json")
+
     # Measure prediction error on held-out data
     val_loss = np.mean((nn.forward(X_test) - Y_test) ** 2)
     print(f"\nValidation Loss: {val_loss:.6f}")
