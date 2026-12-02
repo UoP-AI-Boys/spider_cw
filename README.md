@@ -161,15 +161,34 @@ spider_cw
   to run the stored 
   NN and GA install UV at https://docs.astral.sh/uv/getting-started/installation/
   1. open a fresh terminal inside the project folder
-  2. type and enter uv run uv run genetic_algo for the genetic algorithm
+  2. type and enter uv run genetic_algo for the genetic algorithm
   3. after, type and enter uv run neural_net
 
   if you want to run the neural net and ga again remove the chromosome file from the outputs folder
   
   read neural_network_design.txt which gives context on design decisions
 
-  performance graphs are located in the visualisations folder
+  performance graphs are located in the visualisations folder\
 
+CHARTS:
+
+animate_gait -> creates a 3d matplotlib animation of the spiders gait.
+
+plot_fitness -> left panel shows best and population mean fitness per generation, right panel shows best chromosomes fitness weights over generations
+
+plot_gait -> 3 stacked panels showing angles of coxa, femur, tibia of all 8 legs over the 300 frames. odd and even legs get solid and dashed lines.
+
+plot_footfall -> gait diagram where each row is a leg and each column is a frame, a cell is black when the leg is moving backwards, rows are ordered into L1, R2, L3, R4 | R1, L2, R3, L4
+
+plot_foot_paths -> 2 panels showing the foot paths through one cycle, left panel (top view) shows how far each foot sweeps back and forward with a dot marking frame 0, right panel (side view) shows the loop that lifts on the forward swing and stays low on the push back.
+
+plot_diversity -> a graph showing the populations mean gene standard deviation as a fraction of each joins range per generation, shows how fast the population converges.
+
+plot_leg_spline -> shows a graph for one leg and its three joints as the interpolated b-spline curve with the 10 keyframe points and dotted lines at the joints limits.
+
+plot_loss -> shows train MSE loss and test MSE loss per epoch on a log scale.
+
+plot_joint_trajectories -> shows the GA target (dashed line) against the neural networks output (solid) for one leg.
 
 
 
