@@ -166,4 +166,10 @@ spider_cw
 
   if you want to run the neural net and ga again remove the chromosome file from the outputs folder
   
+  read neural_network_design.txt which gives context on design decisions
+
+  performance graphs are located in the visualisations folder
+
+
+
 
